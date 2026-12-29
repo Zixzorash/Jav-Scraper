@@ -278,4 +278,59 @@ assert.equal(sandbox.decodeSubtitleBytes(thai874Bytes, 'th'), 'สวัสด�
 const utf8Thai = new TextEncoder().encode('1\n00:00:01,000 --> 00:00:03,000\nสวัสดีครับ ซับไทย\n');
 assert.match(sandbox.decodeSubtitleBytes(utf8Thai, 'th'), /สวัสดีครับ ซับไทย/, 'decodeSubtitleBytes should decode UTF-8 Thai');
 
-console.log('✅ All 18 universal player (JW Player 8.34.5 / UKDevilz / Video.js / Plyr / Artplayer / DPlayer / Shadow DOM) & Thai (TH) subtitle tests PASSED!');
+// D. v3.7.0: Permanent GM_getValue/GM_setValue persistence across domains
+const persistBundle = [
+    extractFunction(src, 'isPersistCacheKey'),
+    extractFunction(src, 'persistPeek'),
+    extractFunction(src, 'persistRead'),
+    extractFunction(src, 'persistKnown'),
+    extractFunction(src, 'persistWrite'),
+].join('\n\n');
+
+const gmStore = new Map();
+const lsStore = new Map();
+const persistBox = {
+    Map,
+    String,
+    PERSIST_QUEUE: new Map(),
+    PERSIST_WRITTEN: new Map(),
+    PERSIST_STATE: { queued: 0, skipped: 0, ls: 0, gm: 0, written: 0, failed: 0 },
+    PERSIST_DELAY: 50,
+    persistTimer: 0,
+    persistHook: () => {},
+    persistFlush: () => {},
+    setTimeout: () => 1,
+    debugLog: () => {},
+    GM_getValue: (k, def) => (gmStore.has(k) ? gmStore.get(k) : def),
+    GM_setValue: (k, v) => { gmStore.set(k, v); },
+    localStorage: {
+        getItem: k => (lsStore.has(k) ? lsStore.get(k) : null),
+        setItem: (k, v) => { lsStore.set(k, v); }
+    }
+};
+vm.createContext(persistBox);
+vm.runInContext(persistBundle, persistBox);
+
+persistBox.persistWrite('avSub:uiLang', 'th');
+persistBox.persistWrite('avSub:subtitleSearchLang', 'th');
+persistBox.persistWrite('avSub:opacity', '0.85');
+assert.equal(gmStore.get('avSub:uiLang'), 'th', 'uiLang must be written immediately to GM_setValue');
+assert.equal(gmStore.get('avSub:subtitleSearchLang'), 'th', 'subtitleSearchLang must be written immediately to GM_setValue');
+// Simulate switching to a brand-new site/domain with empty localStorage & empty pending queue
+persistBox.PERSIST_QUEUE.clear();
+lsStore.clear();
+assert.equal(persistBox.persistRead('avSub:uiLang'), 'th', 'persistRead must restore uiLang from GM_getValue across domains');
+assert.equal(persistBox.persistRead('avSub:opacity'), '0.85', 'persistRead must restore opacity from GM_getValue across domains');
+
+// E. v3.7.0: Universal Outer-Page Panel & Cross-Origin Iframe Bridge
+assert.match(src, /embed:\s*Boolean\(\(IS_EMBED_HOST \|\| IS_GENERIC_SITE\) && IN_IFRAME\)/, 'Generic iframes must activate embed bridge');
+assert.match(src, /outer:\s*Boolean\(\(IS_123AV \|\| IS_GENERIC_SITE\) && !IN_IFRAME\)/, 'Generic outer pages must activate outer bridge');
+assert.match(src, /if \(!\(\(IS_123AV_SITE \|\| IS_GENERIC_SITE\) && IN_IFRAME\)\) createPanel\(\);/, 'Settings panel must NOT mount inside generic player iframe');
+
+// F. v3.7.0: Thai (th) UI language option
+assert.match(src, /const LANGS = \['zh', 'en', 'ja', 'th'\];/, 'LANGS must include th');
+assert.match(src, /th:\s*'ภาษาไทย'/, 'LANG_LABELS must include ภาษาไทย');
+assert.match(src, /"常规透明":\s*"ความโปร่งใสปกติ"/, 'I18N.th must translate settings labels into Thai');
+assert.match(src, /"设置":\s*"ตั้งค่า"/, 'I18N.th must translate Settings tab into Thai');
+
+console.log('✅ All v3.7.0 tests (Universal JW Player 8.34.5, Outer-Page Panel Bridge, GM Persistence, Thai UI & Thai Subtitles) PASSED!');

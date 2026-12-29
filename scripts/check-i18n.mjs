@@ -43,15 +43,20 @@ function dictKeys(lang) {
 
 const en = dictKeys('en');
 const ja = dictKeys('ja');
+const th = dictKeys('th');
 
-if (!en || !ja) {
-    fail('未找到 en 或 ja 词表块');
+if (!en || !ja || !th) {
+    fail('未找到 en、ja 或 th 词表块');
 } else {
     const missJa = [...en].filter((k) => !ja.has(k));
     const missEn = [...ja].filter((k) => !en.has(k));
+    const missTh = [...en].filter((k) => !th.has(k));
+    const extraTh = [...th].filter((k) => !en.has(k));
     if (missJa.length) fail(`en 有 ja 缺（${missJa.length} 条）：\n    ` + missJa.slice(0, 10).map((k) => JSON.stringify(k)).join('\n    '));
     if (missEn.length) fail(`ja 有 en 缺（${missEn.length} 条）：\n    ` + missEn.slice(0, 10).map((k) => JSON.stringify(k)).join('\n    '));
-    if (!missJa.length && !missEn.length) pass(`词表 en/ja 键对齐（各 ${en.size} 条）`);
+    if (missTh.length) fail(`en 有 th 缺（${missTh.length} 条）：\n    ` + missTh.slice(0, 10).map((k) => JSON.stringify(k)).join('\n    '));
+    if (extraTh.length) fail(`th 有 en 缺（${extraTh.length} 条）：\n    ` + extraTh.slice(0, 10).map((k) => JSON.stringify(k)).join('\n    '));
+    if (!missJa.length && !missEn.length && !missTh.length && !extraTh.length) pass(`词表 en/ja/th 键对齐（各 ${en.size} 条）`);
 }
 
 function normalizeCallKey(raw) {
