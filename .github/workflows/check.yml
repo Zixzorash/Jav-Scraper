@@ -1,0 +1,28 @@
+name: Script Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: 语法检查
+        run: node --check "MissAV & Jable & 123AV 综合增强助手.js"
+
+      - name: I18N 词表检查
+        run: node scripts/check-i18n.mjs --strict
+
+      - name: Universal Player & Thai Subtitle Tests
+        run: node tests/test-universal-jwplayer-th.mjs
